@@ -1,5 +1,19 @@
 {
  "version": 1,
  "excelRetired": false,
- "entries": []
+ "entries": [
+  {
+   "date": "2026-11-30",
+   "phase": "مرحلة العظم",
+   "desc": "Test",
+   "provider": "الوالد",
+   "category": "أعمال الموقع",
+   "subCategory": "رمل",
+   "amount": 1000,
+   "status": "مدفوع",
+   "id": "0d877a71-0699-4710-b9f2-d75118a76331",
+   "createdAt": "2026-11-30T11:13:16.324Z"
+  }
+ ],
+ "updatedAt": "2026-11-30T11:13:16.325Z"
 }
