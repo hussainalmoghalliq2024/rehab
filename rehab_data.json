@@ -1,6 +1,19 @@
 {
  "version": 1,
  "excelRetired": false,
- "entries": [],
- "updatedAt": "2026-11-30T11:13:36.289Z"
+ "entries": [
+  {
+   "date": "2026-12-14",
+   "phase": "عظم",
+   "desc": "شيول مع قلابي",
+   "provider": "مؤسسة عدنان علي المجاب للمقاولات العامة",
+   "category": "أعمال الموقع",
+   "subCategory": "حاوية",
+   "amount": 1150,
+   "status": "مدفوع",
+   "id": "7aa0a726-b476-40b4-9e44-f79af1272f6a",
+   "createdAt": "2026-12-14T07:01:00.623Z"
+  }
+ ],
+ "updatedAt": "2026-12-14T07:01:00.623Z"
 }
