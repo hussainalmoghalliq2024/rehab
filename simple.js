@@ -4,12 +4,18 @@
 const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const MODE_KEY='rehab_view_mode';
 const PAGE=25;
-let sState={status:'all',category:null,text:'',shown:PAGE};
+let sState={status:'all',category:null,text:'',shown:PAGE,month:null};
+const FONT_KEY='rehab_font_level', FONTS=[16,19,22];
+function fontLevel(){let l=0;try{l=+localStorage.getItem(FONT_KEY)||0;}catch(_){}return Math.max(0,Math.min(2,l));}
+function applyFont(){document.documentElement.style.fontSize=document.body.classList.contains('simple-mode')?FONTS[fontLevel()]+'px':'';}
+function setFont(d){try{localStorage.setItem(FONT_KEY,String(Math.max(0,Math.min(2,fontLevel()+d))));}catch(_){}applyFont();renderSimple();}
 
 const css=`
 body.simple-mode{padding:0!important;background:#f5f5f4;font-size:18px}
 body.simple-mode>.max-w-7xl{display:none}
-#simpleView{display:none;max-width:640px;margin:0 auto;padding:16px 14px 90px;color:#1c1917}
+#simpleView *,#simpleView *::before,#simpleView *::after{box-sizing:border-box}
+body.simple-mode{overflow-x:hidden}
+#simpleView{display:none;overflow-wrap:anywhere;max-width:640px;margin:0 auto;padding:16px 14px 90px;color:#1c1917}
 body.simple-mode #simpleView{display:block}
 #simpleView h1{font-size:1.5rem;font-weight:800;line-height:1.4;margin:4px 0 2px}
 #simpleView .sub{color:#57534e;font-size:1rem;margin-bottom:16px}
@@ -42,6 +48,16 @@ body.simple-mode #simpleView{display:block}
 .s-badge.p{background:#dcfce7;color:#166534}.s-badge.f{background:#ffedd5;color:#9a3412}
 .s-more{width:100%;font-size:1.15rem;font-weight:800;padding:16px;border-radius:14px;background:#e7e5e4;color:#292524;margin-top:4px}
 .s-full{width:100%;font-size:1.05rem;font-weight:700;padding:14px;border-radius:14px;background:#fff;border:2px solid #d6d3d1;color:#44403c;margin-top:28px}
+#simpleView .topbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.s-font{display:flex;gap:6px;flex-shrink:0}
+.s-font button{font-size:1.1rem;font-weight:800;min-width:56px;padding:10px 8px;border-radius:12px;border:2px solid #d6d3d1;background:#fff;color:#292524}
+.s-font button:disabled{opacity:.35}
+.s-summary{background:#fffbeb;border:2px solid #fcd34d;border-radius:18px;padding:16px 18px;margin-bottom:14px;font-size:1.2rem;line-height:1.9;font-weight:600;color:#292524}
+.s-summary b{font-weight:800}
+.s-wa{display:block;width:100%;font-size:1.15rem;font-weight:800;padding:16px;border-radius:14px;background:#16a34a;color:#fff;margin:4px 0 14px;text-align:center;text-decoration:none}
+.s-month{border-right:8px solid #2563eb}
+.s-month .s-btn{margin-top:12px;width:100%;font-size:1.05rem;font-weight:800;padding:12px;border-radius:12px;background:#eff6ff;color:#1d4ed8;border:2px solid #bfdbfe}
+.s-rc{display:inline-block;margin-top:10px;font-size:1.05rem;font-weight:800;padding:10px 16px;border-radius:12px;background:#f5f5f4;border:2px solid #d6d3d1;color:#292524;text-decoration:none}
 #simpleBackBtn{display:none;position:fixed;bottom:16px;left:16px;right:16px;z-index:40;font-size:1.15rem;font-weight:800;padding:16px;border-radius:16px;background:#1d4ed8;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 @media (max-width:767px){body.full-on-phone #simpleBackBtn{display:block}}
 `;
@@ -70,6 +86,7 @@ function applyMode(){
     const s=wantSimple();
     document.body.classList.toggle('simple-mode',s);
     document.body.classList.toggle('full-on-phone',!s);
+    applyFont();
     if(s) renderSimple();
     else if(typeof allData!=='undefined'&&allData.length&&typeof applyFilters==='function') setTimeout(applyFilters,50);
 }
@@ -79,6 +96,7 @@ function filtered(){
     if(sState.status==='paid') d=d.filter(isPaid);
     if(sState.status==='future') d=d.filter(i=>!isPaid(i));
     if(sState.category) d=d.filter(i=>i.category===sState.category);
+    if(sState.month) d=d.filter(i=>isPaid(i)&&Math.floor(i.sortValue/100)===sState.month);
     const t=sState.text.trim().toLowerCase();
     if(t) d=d.filter(i=>[i.desc,i.provider,i.category,i.subCategory,i.phase].some(x=>String(x||'').toLowerCase().includes(t)));
     if(sState.status==='future') d.sort((a,b)=>b.amount-a.amount);
@@ -97,6 +115,19 @@ function renderSimple(){
     const total=paid+fut, pct=total>0?Math.round(paid/total*100):0;
     const lastPaid=data.filter(isPaid).sort((a,b)=>b.sortValue-a.sortValue)[0];
 
+    const now=new Date(), ym=now.getFullYear()*100+now.getMonth()+1;
+    const prevYm=now.getMonth()===0?(now.getFullYear()-1)*100+12:ym-1;
+    const inMonth=k=>data.filter(i=>isPaid(i)&&Math.floor(i.sortValue/100)===k);
+    const thisM=inMonth(ym), prevM=inMonth(prevYm);
+    const thisSum=thisM.reduce((s,i)=>s+i.amount,0), prevSum=prevM.reduce((s,i)=>s+i.amount,0);
+    const monthName=k=>`${MONTHS_AR[k%100-1]} ${Math.floor(k/100)}`;
+    const lastLine=lastPaid?`آخر دفعة كانت <b>${money(lastPaid.amount)}</b>${lastPaid.provider&&lastPaid.provider!=='Unknown'?` إلى <b>${e(lastPaid.provider)}</b>`:''} يوم ${e(dateAr(lastPaid.sortValue))}.`:'';
+    const summaryHtml=`دفعنا <b>${pct}%</b> من تكلفة البيت.<br>المتبقي للدفع <b>${money(fut)}</b>.<br>${lastLine}`;
+    const plain=h=>h.replace(/<br>/g,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+    const waText=`🏠 ملخص مصروفات بيت الرحاب\n\n`+plain(summaryHtml)+
+        `\n\n💵 المدفوع حتى الآن: ${plain(money(paid))}\n🏠 التكلفة المتوقعة: ${plain(money(total))}`+
+        `\n📅 مصروف ${monthName(ym)}: ${plain(money(thisSum))}\n\nالتفاصيل: ${location.origin}${location.pathname}`;
+
     // categories (respecting the status tab, not the category itself)
     const base=data.filter(i=>sState.status==='paid'?isPaid(i):sState.status==='future'?!isPaid(i):true);
     const cats={}; base.forEach(i=>{cats[i.category]=(cats[i.category]||0)+i.amount;});
@@ -105,12 +136,20 @@ function renderSimple(){
 
     const list=filtered();
     const listTotal=list.reduce((s,i)=>s+i.amount,0);
-    const tabName={all:'كل المصروفات',paid:'المدفوع',future:'المتبقي للدفع'}[sState.status];
-    const anyFilter=sState.status!=='all'||sState.category||sState.text.trim();
+    const tabName=sState.month?`مصروفات ${monthName(sState.month)}`:{all:'كل المصروفات',paid:'المدفوع',future:'المتبقي للدفع'}[sState.status];
+    const anyFilter=sState.status!=='all'||sState.category||sState.text.trim()||sState.month;
 
     root.innerHTML=`
-    <h1>مصروفات بيت الرحاب</h1>
-    <div class="sub">${lastPaid?`آخر دفعة: ${e(dateAr(lastPaid.sortValue))}`:''}</div>
+    <div class="topbar">
+        <h1>مصروفات بيت الرحاب</h1>
+        <div class="s-font">
+            <button id="fMinus" ${fontLevel()===0?'disabled':''} aria-label="تصغير الخط">أ−</button>
+            <button id="fPlus" ${fontLevel()===2?'disabled':''} aria-label="تكبير الخط">أ+</button>
+        </div>
+    </div>
+    <div class="sub">لتكبير الخط اضغط أ+</div>
+    <div class="s-summary">${summaryHtml}</div>
+    <a class="s-wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">📲 أرسل الملخص بالواتساب</a>
 
     <div class="s-card" style="border-right:8px solid #16a34a">
         <div class="s-label">💵 المدفوع حتى الآن</div>
@@ -126,6 +165,15 @@ function renderSimple(){
         <div class="s-big">${money(total)}</div>
         <div class="s-bar"><div style="width:${pct}%"></div></div>
         <div class="s-note" style="font-weight:700;color:#166534">تم دفع ${pct}% من التكلفة</div>
+    </div>
+
+    <div class="s-card s-month">
+        <div class="s-label">📅 هذا الشهر — ${monthName(ym)}</div>
+        <div class="s-big" style="color:#1d4ed8">${money(thisSum)}</div>
+        <div class="s-note">${thisM.length?`عدد الدفعات: ${thisM.length}`:'لا توجد مصروفات مدفوعة هذا الشهر حتى الآن'}</div>
+        <div class="s-note">الشهر الماضي (${monthName(prevYm)}): <b>${money(prevSum)}</b></div>
+        ${thisM.length?`<button class="s-btn" data-month="${ym}">عرض مصروفات هذا الشهر</button>`:''}
+        ${prevM.length?`<button class="s-btn" data-month="${prevYm}">عرض مصروفات الشهر الماضي</button>`:''}
     </div>
 
     <div class="s-h2">🔍 تصفّح المصروفات</div>
@@ -145,7 +193,7 @@ function renderSimple(){
 
     <div class="s-h2">📋 ${e(tabName)}${sState.category?` — ${e(sState.category)}`:''}</div>
     <div class="s-filterbar">
-        <div>${list.length} عملية — المجموع:</div>
+        <div>عدد العمليات: ${list.length} — المجموع:</div>
         <div class="tot">${money(listTotal)}</div>
         ${anyFilter?'<button class="s-clear" id="sClear">✕ إلغاء التصفية وعرض الكل</button>':''}
     </div>
@@ -156,17 +204,21 @@ function renderSimple(){
             <div class="a" style="color:${p?'#15803d':'#c2410c'}">${money(i.amount)}</div>
             <div class="m"><span class="s-badge ${p?'p':'f'}">${p?'مدفوع':'لم يُدفع بعد'}</span>📅 ${e(dateAr(i.sortValue))}</div>
             ${i.provider&&i.provider!=='Unknown'?`<div class="m">👤 ${e(i.provider)}</div>`:''}
+            ${i.receipt?`<a class="s-rc" target="_blank" rel="noopener" href="https://raw.githubusercontent.com/hussainalmoghalliq2024/rehab/main/${e(i.receipt)}">🧾 عرض الإيصال</a>`:''}
         </div>`;}).join('')||'<div class="s-card s-label">لا توجد نتائج</div>'}
     ${list.length>sState.shown?`<button class="s-more" id="sMore">عرض المزيد (${list.length-sState.shown} متبقية)</button>`:''}
 
     <button class="s-full" id="sFull">🖥️ عرض اللوحة الكاملة (للمستخدم المتقدم)</button>
     `;
 
-    root.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{sState.status=b.dataset.st;sState.category=null;sState.shown=PAGE;renderSimple();jump();});
-    root.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;sState.category=sState.category===c?null:c;sState.shown=PAGE;renderSimple();jump();});
+    root.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{sState={status:'all',category:null,text:'',shown:PAGE,month:+b.dataset.month};renderSimple();jump();});
+    document.getElementById('fPlus').onclick=()=>setFont(1);
+    document.getElementById('fMinus').onclick=()=>setFont(-1);
+    root.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{sState.status=b.dataset.st;sState.category=null;sState.month=null;sState.shown=PAGE;renderSimple();jump();});
+    root.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;sState.month=null;sState.category=sState.category===c?null:c;sState.shown=PAGE;renderSimple();jump();});
     const s=document.getElementById('sSearch');
-    s.oninput=()=>{sState.text=s.value;sState.category=null;sState.shown=PAGE;clearTimeout(s._t);s._t=setTimeout(()=>{renderSimple();const n=document.getElementById('sSearch');n.focus();n.setSelectionRange(n.value.length,n.value.length);},400);};
-    const c=document.getElementById('sClear'); if(c) c.onclick=()=>{sState={status:'all',category:null,text:'',shown:PAGE};renderSimple();jump();};
+    s.oninput=()=>{sState.text=s.value;sState.category=null;sState.month=null;sState.shown=PAGE;clearTimeout(s._t);s._t=setTimeout(()=>{renderSimple();const n=document.getElementById('sSearch');n.focus();n.setSelectionRange(n.value.length,n.value.length);},400);};
+    const c=document.getElementById('sClear'); if(c) c.onclick=()=>{sState={status:'all',category:null,text:'',shown:PAGE,month:null};renderSimple();jump();};
     const m=document.getElementById('sMore'); if(m) m.onclick=()=>{sState.shown+=PAGE;renderSimple();};
     document.getElementById('sFull').onclick=()=>setMode(false);
 }

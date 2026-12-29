@@ -307,6 +307,9 @@
             <div class="fld"><label>مقدم الخدمة (المورد)</label><input name="provider" list="dlProviders" maxlength="120"></div>
             <div class="fld"><label>الفئة</label><input name="category" list="dlCategories" maxlength="120"></div>
             <div class="fld md:col-span-2"><label>الفئة الفرعية</label><input name="subCategory" list="dlSubs" maxlength="120"></div>
+            <div class="fld md:col-span-2"><label>🧾 صورة الإيصال أو الفاتورة <span class="font-normal text-gray-400">(اختياري — تُضغط تلقائياً)</span></label>
+                <input name="receipt" type="file" accept="image/*" style="padding:.5rem">
+                <div id="receiptNow" class="text-xs text-gray-500 mt-1"></div></div>
         </div>
         <p id="formErr" class="text-xs text-red-600 font-bold mt-4" style="min-height:1rem"></p>
         <div class="flex gap-2 mt-2">
@@ -442,7 +445,7 @@ function entryToRow(e){
         monthLabel:p?`${p.m+1}/${p.y}`:null,
         desc:e.desc||'-', provider:e.provider||'Unknown', status:e.status||'مستقبلي',
         category:e.category||'General', subCategory:e.subCategory||'غير محدد',
-        amount:Number(e.amount)||0, phase:e.phase||''
+        amount:Number(e.amount)||0, phase:e.phase||'', receipt:e.receipt||''
     };
 }
 
@@ -558,6 +561,7 @@ function openExpenseForm(id){
     set('provider',e&&e.provider!=='Unknown'?e.provider:'');
     set('category',e&&e.category!=='General'?e.category:'');
     set('subCategory',e&&e.subCategory!=='غير محدد'?e.subCategory:'');
+    document.getElementById('receiptNow').innerHTML=e&&e.receipt?`يوجد إيصال محفوظ — <a class="text-indigo-600 underline" target="_blank" href="${receiptUrl(e.receipt)}">عرضه</a>. اختر صورة جديدة لاستبداله.`:'';
     document.getElementById('formErr').textContent='';
     document.getElementById('expenseModal').classList.add('open');
     setTimeout(()=>f.elements['desc'].focus(),50);
@@ -576,12 +580,34 @@ async function submitExpense(ev){
     btn.disabled=true; btn.textContent='جاري الحفظ في GitHub...'; err.textContent='';
     try{
         const wasEdit=!!editingId;
-        if(wasEdit){entry.id=editingId; await adminApi('update',{entry});}
-        else await adminApi('add',{entry});
+        const file=f.elements['receipt'].files[0];
+        let id;
+        if(wasEdit){entry.id=editingId; await adminApi('update',{entry}); id=editingId;}
+        else { const r=await adminApi('add',{entry}); id=r.id; }
+        if(file&&id){
+            btn.textContent='جاري رفع الإيصال...';
+            const image=await compressImage(file);
+            await adminApi('receipt',{id,image});
+        }
         closeModal('expenseModal');
         toast(wasEdit?'تم تعديل المصروف ✓':'تمت إضافة المصروف ✓');
     }catch(e){ err.textContent=e.message; }
     finally{ btn.disabled=false; btn.textContent='حفظ'; }
+}
+
+function receiptUrl(path){return `https://raw.githubusercontent.com/${GH.owner}/${GH.repo}/${GH.branch}/${path}`;}
+function compressImage(file){
+    return new Promise((res,rej)=>{
+        const img=new Image(), url=URL.createObjectURL(file);
+        img.onload=()=>{
+            const max=1600, k=Math.min(1,max/Math.max(img.width,img.height));
+            const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+            c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+            res(c.toDataURL('image/jpeg',0.75).split(',')[1]);
+        };
+        img.onerror=()=>rej(new Error('تعذر قراءة الصورة'));
+        img.src=url;
+    });
 }
 
 async function deleteExpense(id){
@@ -874,7 +900,7 @@ function renderDashboard(displayData){
         tr.innerHTML=`
             <td class="p-4 text-date-row font-bold text-[11px]">${item.date}</td>
             <td class="p-4"><span class="text-[10px] bg-slate-100 px-2 py-1 rounded font-bold">${esc(item.phase)||'-'}</span></td>
-            <td class="p-4 text-detail-row">${esc(item.desc)}</td>
+            <td class="p-4 text-detail-row">${esc(item.desc)}${item.receipt?` <a href="${receiptUrl(esc(item.receipt))}" target="_blank" title="عرض الإيصال" class="no-underline">🧾</a>`:''}</td>
             <td class="p-4 text-detail-row">${esc(item.provider)}</td>
             <td class="p-4">
                 <span class="bg-gray-200 text-black px-2 py-1 rounded text-[10px] font-bold block w-max">${esc(item.category)}</span>
