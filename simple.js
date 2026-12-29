@@ -1,0 +1,188 @@
+// Rehab House – العرض المبسط للجوال (خط كبير، أزرار كبيرة، بطاقات بدل الجداول)
+// يعتمد على allData و LAND_PRICE من index.html. لا يغيّر العرض الكامل على اللابتوب.
+(function(){
+const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const MODE_KEY='rehab_view_mode';
+const PAGE=25;
+let sState={status:'all',category:null,text:'',shown:PAGE};
+
+const css=`
+body.simple-mode{padding:0!important;background:#f5f5f4;font-size:18px}
+body.simple-mode>.max-w-7xl{display:none}
+#simpleView{display:none;max-width:640px;margin:0 auto;padding:16px 14px 90px;color:#1c1917}
+body.simple-mode #simpleView{display:block}
+#simpleView h1{font-size:1.5rem;font-weight:800;line-height:1.4;margin:4px 0 2px}
+#simpleView .sub{color:#57534e;font-size:1rem;margin-bottom:16px}
+.s-card{background:#fff;border-radius:18px;padding:18px 20px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.s-big{font-size:2rem;font-weight:800;line-height:1.2;margin-top:4px;}
+.s-label{font-size:1.1rem;font-weight:700;color:#44403c}
+.s-note{font-size:.95rem;color:#57534e;margin-top:6px}
+.s-bar{height:16px;background:#e7e5e4;border-radius:10px;overflow:hidden;margin-top:12px}
+.s-bar>div{height:100%;background:#16a34a;border-radius:10px}
+.s-h2{font-size:1.3rem;font-weight:800;margin:26px 4px 12px}
+.s-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.s-tab{font-size:1.1rem;font-weight:800;padding:16px 4px;border-radius:14px;border:2px solid #d6d3d1;background:#fff;color:#292524}
+.s-tab.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.s-search{width:100%;font-size:1.15rem!important;padding:16px!important;border-radius:14px!important;border:2px solid #d6d3d1!important;margin-bottom:12px}
+.s-cat{display:block;width:100%;text-align:right;background:#fff;border:2px solid #e7e5e4;border-radius:14px;padding:14px 16px;margin-bottom:8px;font-size:1.1rem}
+.s-cat.on{border-color:#1d4ed8;background:#eff6ff}
+.s-cat .row{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.s-cat .amt{white-space:nowrap}
+.s-cat .mini{height:10px;background:#f5f5f4;border-radius:6px;margin-top:8px;overflow:hidden}
+.s-cat .mini>div{height:100%;background:#60a5fa;border-radius:6px}
+.s-filterbar{background:#1d4ed8;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;font-size:1.05rem;font-weight:700}
+.s-filterbar .tot{font-size:1.5rem;font-weight:800;margin-top:2px}
+.s-clear{background:#fff;color:#1d4ed8;font-weight:800;border-radius:10px;padding:8px 14px;font-size:1rem;margin-top:10px}
+.s-item{background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);border-right:6px solid #16a34a}
+.s-item.fut{border-right-color:#ea580c}
+.s-item .d{font-size:1.1rem;font-weight:700;line-height:1.55}
+.s-item .a{font-size:1.45rem;font-weight:800;margin-top:8px}
+.s-item .m{font-size:1rem;color:#57534e;margin-top:6px;line-height:1.6}
+.s-badge{display:inline-block;font-size:.95rem;font-weight:800;padding:3px 12px;border-radius:999px;margin-left:6px}
+.s-badge.p{background:#dcfce7;color:#166534}.s-badge.f{background:#ffedd5;color:#9a3412}
+.s-more{width:100%;font-size:1.15rem;font-weight:800;padding:16px;border-radius:14px;background:#e7e5e4;color:#292524;margin-top:4px}
+.s-full{width:100%;font-size:1.05rem;font-weight:700;padding:14px;border-radius:14px;background:#fff;border:2px solid #d6d3d1;color:#44403c;margin-top:28px}
+#simpleBackBtn{display:none;position:fixed;bottom:16px;left:16px;right:16px;z-index:40;font-size:1.15rem;font-weight:800;padding:16px;border-radius:16px;background:#1d4ed8;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+@media (max-width:767px){body.full-on-phone #simpleBackBtn{display:block}}
+`;
+
+function money(v){return '<bdi>'+Math.round(v).toLocaleString('en-US')+'</bdi> ريال';}
+function e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function dateAr(sv){
+    if(!sv||sv>=99999999) return 'لم يُحدَّد موعد';
+    const y=Math.floor(sv/10000),m=Math.floor(sv/100)%100,d=sv%100;
+    return `${d} ${MONTHS_AR[m-1]} ${y}`;
+}
+const isPaid=i=>i.status==='مدفوع';
+const isPhone=()=>window.matchMedia('(max-width:767px)').matches;
+
+function wantSimple(){
+    let m=null; try{m=localStorage.getItem(MODE_KEY);}catch(_){}
+    if(m==='full') return false;
+    if(m==='simple') return true;
+    return isPhone();
+}
+function setMode(simple){
+    try{localStorage.setItem(MODE_KEY,simple?'simple':'full');}catch(_){}
+    applyMode(); window.scrollTo(0,0);
+}
+function applyMode(){
+    const s=wantSimple();
+    document.body.classList.toggle('simple-mode',s);
+    document.body.classList.toggle('full-on-phone',!s);
+    if(s) renderSimple();
+    else if(typeof allData!=='undefined'&&allData.length&&typeof applyFilters==='function') setTimeout(applyFilters,50);
+}
+
+function filtered(){
+    let d=allData.slice();
+    if(sState.status==='paid') d=d.filter(isPaid);
+    if(sState.status==='future') d=d.filter(i=>!isPaid(i));
+    if(sState.category) d=d.filter(i=>i.category===sState.category);
+    const t=sState.text.trim().toLowerCase();
+    if(t) d=d.filter(i=>[i.desc,i.provider,i.category,i.subCategory,i.phase].some(x=>String(x||'').toLowerCase().includes(t)));
+    if(sState.status==='future') d.sort((a,b)=>b.amount-a.amount);
+    else d.sort((a,b)=>{const ap=isPaid(a),bp=isPaid(b);if(ap!==bp)return ap?-1:1;return b.sortValue-a.sortValue;});
+    return d;
+}
+
+function renderSimple(){
+    const root=document.getElementById('simpleView');
+    if(!root||!document.body.classList.contains('simple-mode')) return;
+    const data=typeof allData!=='undefined'?allData:[];
+    if(!data.length){root.innerHTML='<h1>مصروفات بيت الرحاب</h1><div class="s-card s-label">جاري تحميل البيانات...</div>';return;}
+
+    const paid=data.filter(isPaid).reduce((s,i)=>s+i.amount,0);
+    const fut=data.filter(i=>!isPaid(i)).reduce((s,i)=>s+i.amount,0);
+    const total=paid+fut, pct=total>0?Math.round(paid/total*100):0;
+    const lastPaid=data.filter(isPaid).sort((a,b)=>b.sortValue-a.sortValue)[0];
+
+    // categories (respecting the status tab, not the category itself)
+    const base=data.filter(i=>sState.status==='paid'?isPaid(i):sState.status==='future'?!isPaid(i):true);
+    const cats={}; base.forEach(i=>{cats[i.category]=(cats[i.category]||0)+i.amount;});
+    const catList=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+    const catMax=catList.length?catList[0][1]:1;
+
+    const list=filtered();
+    const listTotal=list.reduce((s,i)=>s+i.amount,0);
+    const tabName={all:'كل المصروفات',paid:'المدفوع',future:'المتبقي للدفع'}[sState.status];
+    const anyFilter=sState.status!=='all'||sState.category||sState.text.trim();
+
+    root.innerHTML=`
+    <h1>مصروفات بيت الرحاب</h1>
+    <div class="sub">${lastPaid?`آخر دفعة: ${e(dateAr(lastPaid.sortValue))}`:''}</div>
+
+    <div class="s-card" style="border-right:8px solid #16a34a">
+        <div class="s-label">💵 المدفوع حتى الآن</div>
+        <div class="s-big" style="color:#15803d">${money(paid)}</div>
+        <div class="s-note">منها قيمة الأرض ${money(LAND_PRICE)} — والبناء ${money(Math.max(0,paid-LAND_PRICE))}</div>
+    </div>
+    <div class="s-card" style="border-right:8px solid #ea580c">
+        <div class="s-label">⏳ المتبقي للدفع</div>
+        <div class="s-big" style="color:#c2410c">${money(fut)}</div>
+    </div>
+    <div class="s-card" style="border-right:8px solid #78716c">
+        <div class="s-label">🏠 التكلفة الإجمالية المتوقعة</div>
+        <div class="s-big">${money(total)}</div>
+        <div class="s-bar"><div style="width:${pct}%"></div></div>
+        <div class="s-note" style="font-weight:700;color:#166534">تم دفع ${pct}% من التكلفة</div>
+    </div>
+
+    <div class="s-h2">🔍 تصفّح المصروفات</div>
+    <div class="s-tabs">
+        <button class="s-tab ${sState.status==='all'?'on':''}" data-st="all">الكل</button>
+        <button class="s-tab ${sState.status==='paid'?'on':''}" data-st="paid">المدفوع</button>
+        <button class="s-tab ${sState.status==='future'?'on':''}" data-st="future">المتبقي</button>
+    </div>
+    <input class="s-search" id="sSearch" type="search" placeholder="اكتب للبحث... مثال: خرسانة" value="${e(sState.text)}">
+
+    <div class="s-h2" style="margin-top:14px;font-size:1.15rem">أين صُرفت الأموال؟ <span style="font-weight:600;color:#57534e;font-size:1rem">(اضغط على أي بند)</span></div>
+    ${catList.map(([c,v])=>`
+        <button class="s-cat ${sState.category===c?'on':''}" data-cat="${e(c)}">
+            <div class="row"><span>${e(c)}</span><span class="amt">${money(v)}</span></div>
+            <div class="mini"><div style="width:${Math.max(2,v/catMax*100)}%"></div></div>
+        </button>`).join('')}
+
+    <div class="s-h2">📋 ${e(tabName)}${sState.category?` — ${e(sState.category)}`:''}</div>
+    <div class="s-filterbar">
+        <div>${list.length} عملية — المجموع:</div>
+        <div class="tot">${money(listTotal)}</div>
+        ${anyFilter?'<button class="s-clear" id="sClear">✕ إلغاء التصفية وعرض الكل</button>':''}
+    </div>
+    ${list.slice(0,sState.shown).map(i=>{
+        const p=isPaid(i);
+        return `<div class="s-item ${p?'':'fut'}">
+            <div class="d">${e(i.desc)}</div>
+            <div class="a" style="color:${p?'#15803d':'#c2410c'}">${money(i.amount)}</div>
+            <div class="m"><span class="s-badge ${p?'p':'f'}">${p?'مدفوع':'لم يُدفع بعد'}</span>📅 ${e(dateAr(i.sortValue))}</div>
+            ${i.provider&&i.provider!=='Unknown'?`<div class="m">👤 ${e(i.provider)}</div>`:''}
+        </div>`;}).join('')||'<div class="s-card s-label">لا توجد نتائج</div>'}
+    ${list.length>sState.shown?`<button class="s-more" id="sMore">عرض المزيد (${list.length-sState.shown} متبقية)</button>`:''}
+
+    <button class="s-full" id="sFull">🖥️ عرض اللوحة الكاملة (للمستخدم المتقدم)</button>
+    `;
+
+    root.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{sState.status=b.dataset.st;sState.category=null;sState.shown=PAGE;renderSimple();jump();});
+    root.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;sState.category=sState.category===c?null:c;sState.shown=PAGE;renderSimple();jump();});
+    const s=document.getElementById('sSearch');
+    s.oninput=()=>{sState.text=s.value;sState.category=null;sState.shown=PAGE;clearTimeout(s._t);s._t=setTimeout(()=>{renderSimple();const n=document.getElementById('sSearch');n.focus();n.setSelectionRange(n.value.length,n.value.length);},400);};
+    const c=document.getElementById('sClear'); if(c) c.onclick=()=>{sState={status:'all',category:null,text:'',shown:PAGE};renderSimple();jump();};
+    const m=document.getElementById('sMore'); if(m) m.onclick=()=>{sState.shown+=PAGE;renderSimple();};
+    document.getElementById('sFull').onclick=()=>setMode(false);
+}
+function jump(){const h=[...document.querySelectorAll('#simpleView .s-h2')].pop();if(h)h.scrollIntoView({behavior:'smooth',block:'start'});}
+
+// hook into the main dashboard render
+const orig=window.renderDashboard;
+window.renderDashboard=function(d){
+    if(!document.body.classList.contains('simple-mode')) orig(d);
+    renderSimple();
+};
+
+// boot
+const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+const v=document.createElement('div'); v.id='simpleView'; document.body.insertBefore(v,document.body.firstChild);
+const back=document.createElement('button'); back.id='simpleBackBtn'; back.textContent='📱 الرجوع إلى العرض المبسط';
+back.onclick=()=>setMode(true); document.body.appendChild(back);
+applyMode();
+})();
