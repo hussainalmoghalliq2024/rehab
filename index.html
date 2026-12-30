@@ -238,7 +238,10 @@
             <h3 class="font-bold text-black text-lg">سجل العمليات والتدقيق</h3>
             <p class="text-xs text-gray-500 mt-1">استخدم البحث أو اضغط على الرسوم البيانية للتصفية.</p>
         </div>
-        <input type="text" id="tableSearch" placeholder="بحث عام..." class="w-full md:w-64">
+        <div class="flex flex-col md:flex-row md:items-center gap-2 w-full md:w-auto">
+            <input type="text" id="tableSearch" placeholder="بحث عام... مثال: حديد" class="w-full md:w-64">
+            <div id="searchTotal" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-sm font-bold whitespace-nowrap"></div>
+        </div>
     </div>
     <div class="flex flex-wrap gap-2 mb-5 items-center bg-gray-50 p-3 rounded-xl border border-gray-100">
         <span class="text-xs font-bold text-gray-500 ml-2">تصفية:</span>
@@ -932,6 +935,10 @@ function renderDashboard(displayData){
     document.getElementById('progValue').textContent=`${prog.toFixed(1)}%`;
     document.getElementById('progBar').style.width=prog+'%';
     document.getElementById('categorySelectionTotal').textContent=fmt(total)+' SAR';
+    const stEl=document.getElementById('searchTotal');
+    const anyF=activeFilters.text||activeFilters.quick!=='all'||activeFilters.chartCategory||activeFilters.chartMonth;
+    stEl.innerHTML=`${anyF?(activeFilters.text?`مجموع "${esc(activeFilters.text)}"`:'مجموع التصفية'):'المجموع الكلي'}: <span class="font-mono text-base">${fmt(total)} SAR</span>`+
+        ` <span class="opacity-80 font-normal">(${displayData.length} عملية${sumFuture?` — مدفوع ${fmt(sumPaid)} / متبقي ${fmt(sumFuture)}`:''})</span>`;
     prevValues={totalPaid:sumPaid,totalPaidNoLand:noLand,futureExpenses:sumFuture,totalBudget:budget};
 
     // ── Donut ─────────────────────────────────────────
