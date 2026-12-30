@@ -166,7 +166,7 @@ function renderSimple(){
 
     root.innerHTML=`
     <div class="topbar">
-        <h1>مصروفات بيت الرحاب</h1>
+        <h1><img src="icon-192.png" alt="" style="width:46px;height:46px;border-radius:12px;vertical-align:middle;margin-left:8px">منزل الرحاب</h1>
         <div class="s-font">
             <button id="fMinus" ${fontLevel()===0?'disabled':''} aria-label="تصغير الخط">أ−</button>
             <button id="fPlus" ${fontLevel()===2?'disabled':''} aria-label="تكبير الخط">أ+</button>
