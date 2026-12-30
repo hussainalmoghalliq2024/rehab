@@ -299,7 +299,7 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="fld md:col-span-2"><label>الوصف *</label><input name="desc" required maxlength="300" placeholder="مثال: دفعة الخرسانة الثانية"></div>
-            <div class="fld"><label>المبلغ (SAR) *</label><input name="amount" type="number" step="0.01" min="0.01" required dir="ltr" placeholder="0.00"></div>
+            <div class="fld"><label>المبلغ (SAR) *</label><input name="amount" type="number" step="0.01" required dir="ltr" placeholder="0.00"></div>
             <div class="fld"><label>الحالة *</label>
                 <select name="status"><option value="مدفوع">مدفوع</option><option value="مستقبلي">مستقبلي</option></select></div>
             <div class="fld"><label>التاريخ <span class="font-normal text-gray-400">(اختياري للمستقبلي)</span></label><input name="date" type="date" dir="ltr"></div>
@@ -574,7 +574,7 @@ async function submitExpense(ev){
     const entry={desc:v('desc'),amount:parseFloat(v('amount')),status:v('status'),date:v('date'),
                  phase:v('phase'),provider:v('provider'),category:v('category'),subCategory:v('subCategory')};
     if(!entry.desc){err.textContent='الوصف مطلوب';return;}
-    if(!(entry.amount>0)){err.textContent='أدخل مبلغاً صحيحاً';return;}
+    if(!isFinite(entry.amount)||entry.amount===0){err.textContent='أدخل مبلغاً صحيحاً (يمكن أن يكون بالسالب للبيع أو الاسترجاع)';return;}
     if(entry.status==='مدفوع'&&!entry.date){err.textContent='التاريخ مطلوب للمصروف المدفوع';return;}
     const btn=document.getElementById('formSaveBtn');
     btn.disabled=true; btn.textContent='جاري الحفظ في GitHub...'; err.textContent='';

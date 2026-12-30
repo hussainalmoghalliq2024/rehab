@@ -140,7 +140,7 @@ function clean_(x, lenient) {
   const s = (v, max) => String(v == null ? '' : v).trim().slice(0, max || 200);
 
   const amount = Math.round(Number(x.amount) * 100) / 100;
-  if (!isFinite(amount) || (lenient ? amount === 0 : amount <= 0)) throw new Error('المبلغ غير صالح');
+  if (!isFinite(amount) || amount === 0) throw new Error('المبلغ غير صالح');
 
   const desc = s(x.desc, 300) || (lenient ? '-' : '');
   if (!desc) throw new Error('الوصف مطلوب');
