@@ -165,8 +165,9 @@ function renderSimple(){
     const anyFilter=sState.status!=='all'||sState.category||sState.text.trim()||sState.month;
 
     root.innerHTML=`
+    <img src="banner.jpg" alt="بيت المستقبل" style="display:block;width:100%;border-radius:18px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)">
     <div class="topbar">
-        <h1><img src="icon-192.png" alt="" style="width:46px;height:46px;border-radius:12px;vertical-align:middle;margin-left:8px">منزل الرحاب</h1>
+        <h1>مصروفات البيت</h1>
         <div class="s-font">
             <button id="fMinus" ${fontLevel()===0?'disabled':''} aria-label="تصغير الخط">أ−</button>
             <button id="fPlus" ${fontLevel()===2?'disabled':''} aria-label="تكبير الخط">أ+</button>
