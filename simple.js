@@ -83,6 +83,30 @@ body.simple-mode.s-dark{background:#000}
 .s-dark .s-item{border-right-color:#22c55e}.s-dark .s-item.fut{border-right-color:#f97316}
 .s-dark .s-more{background:#44403c;color:#fff}
 .s-dark .s-month .s-btn{background:#1e3a8a;color:#fff;border-color:#60a5fa}
+.s-donut-wrap{display:flex;flex-direction:column;align-items:center}
+.s-donut{width:240px;height:240px;margin:6px auto 10px}
+.s-donut .ct{font-family:inherit;font-weight:800;fill:currentColor}
+.s-leg{width:100%;display:block;text-align:right;background:transparent;border:0;border-bottom:1px solid #d6d3d1;padding:10px 2px;font-size:1.05rem;color:inherit}
+.s-leg:last-child{border-bottom:0}
+.s-leg .row{display:flex;align-items:center;gap:10px;font-weight:700}
+.s-leg .sw{width:18px;height:18px;border-radius:5px;flex-shrink:0}
+.s-leg .nm{flex:1}
+.s-leg .pc{font-weight:800;min-width:46px;text-align:left}
+.s-leg .am{font-size:.95rem;font-weight:600;margin-top:2px;margin-right:28px}
+.s-tl{position:relative;margin:4px 0 0;padding-right:34px}
+.s-tl:before{content:"";position:absolute;right:13px;top:8px;bottom:8px;width:4px;border-radius:2px;background:#a8a29e}
+.s-st{position:relative;background:#fff;color:#000;border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:2px solid #e7e5e4}
+.s-st .dot{position:absolute;right:-34px;top:14px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:800;color:#fff;background:#15803d;border:3px solid #f5f5f4}
+.s-st.run .dot{background:#c2410c}
+.s-st .t{font-size:1.15rem;font-weight:800}
+.s-st .w{font-size:1rem;font-weight:600;margin-top:4px}
+.s-st .a{font-size:1.25rem;font-weight:800;margin-top:6px}
+.s-st .tag{display:inline-block;font-size:.9rem;font-weight:800;padding:2px 10px;border-radius:999px;margin-top:8px;color:#fff;background:#15803d}
+.s-st.run .tag{background:#c2410c}
+.s-dark .s-st{background:#1c1917;color:#fff;border-color:#57534e}
+.s-dark .s-st .dot{border-color:#000}
+.s-dark .s-tl:before{background:#57534e}
+.s-dark .s-leg{border-color:#44403c}
 #simpleBackBtn{display:none;position:fixed;bottom:16px;left:16px;right:16px;z-index:40;font-size:1.15rem;font-weight:800;padding:16px;border-radius:16px;background:#1d4ed8;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 @media (max-width:767px){body.full-on-phone #simpleBackBtn{display:block}}
 `;
@@ -159,6 +183,17 @@ function renderSimple(){
     const catList=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
     const catMax=catList.length?catList[0][1]:1;
 
+    // donut: all spending by category (top 6 + others)
+    const allCats={}; data.forEach(i=>{allCats[i.category]=(allCats[i.category]||0)+i.amount;});
+    const sortedCats=Object.entries(allCats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+    const top=sortedCats.slice(0,6), restV=sortedCats.slice(6).reduce((a,[,v])=>a+v,0);
+    const parts=top.map(([k,v],i)=>({k,v,c:PALETTE[i]})); if(restV>0) parts.push({k:'أخرى',v:restV,c:PALETTE[8]});
+    const donutTotal=parts.reduce((a,p)=>a+p.v,0);
+    // timeline: one stage per category, ordered by first payment
+    const st={}; data.forEach(i=>{const k=i.category;const x=st[k]||(st[k]={k,first:99999999,last:0,paid:0,fut:0,n:0});
+        x.n++; if(isPaid(i)){x.paid+=i.amount; if(i.sortValue<99999999){x.first=Math.min(x.first,i.sortValue);x.last=Math.max(x.last,i.sortValue);}} else x.fut+=i.amount;});
+    const stages=Object.values(st).filter(x=>x.paid+x.fut>0).sort((a,b)=>a.first-b.first);
+
     const list=filtered();
     const listTotal=list.reduce((s,i)=>s+i.amount,0);
     const tabName=sState.month?`مصروفات ${monthName(sState.month)}`:{all:'كل المصروفات',paid:'المدفوع',future:'المتبقي للدفع'}[sState.status];
@@ -201,6 +236,28 @@ function renderSimple(){
         <div class="s-note">الشهر الماضي (${monthName(prevYm)}): <b>${money(prevSum)}</b></div>
         ${thisM.length?`<button class="s-btn" data-month="${ym}">عرض مصروفات هذا الشهر</button>`:''}
         ${prevM.length?`<button class="s-btn" data-month="${prevYm}">عرض مصروفات الشهر الماضي</button>`:''}
+    </div>
+
+    <div class="s-h2">🥧 وين راحت الفلوس؟</div>
+    <div class="s-card s-donut-wrap">
+        ${donutSvg(parts,donutTotal)}
+        ${parts.map(p=>`<button class="s-leg" ${p.k!=='أخرى'?`data-cat="${e(p.k)}"`:''}>
+            <div class="row"><span class="sw" style="background:${p.c}"></span><span class="nm">${e(p.k)}</span><span class="pc">${Math.round(p.v/donutTotal*100)}%</span></div>
+            <div class="am">${money(p.v)}</div></button>`).join('')}
+        <div class="s-note" style="margin-top:8px">اضغط على أي بند لعرض مصروفاته</div>
+    </div>
+
+    <div class="s-h2">🏗️ قصة البناء — من أول يوم</div>
+    <div class="s-tl">
+    ${stages.map((x,idx)=>{const run=x.fut>0;const from=monthYear(x.first),to=monthYear(x.last);
+        const when=!from?'لم يبدأ الدفع بعد':(from===to?from:`من ${from} إلى ${to}`);
+        return `<div class="s-st ${run?'run':''}"><div class="dot">${idx+1}</div>
+            <div class="t">${ICONS[x.k]||'🏗️'} ${e(x.k)}</div>
+            <div class="w">📅 ${e(when)}</div>
+            <div class="a ${run?'c-fut':'c-paid'}">${money(x.paid)}${run?'':''}</div>
+            <div class="w">عدد الدفعات: ${x.n}</div>
+            <span class="tag">${run?`جاري — متبقي ${money(x.fut)}`:'✓ مدفوع بالكامل'}</span>
+        </div>`;}).join('')}
     </div>
 
     <div class="s-h2">🔍 تصفّح المصروفات</div>
@@ -251,6 +308,24 @@ function renderSimple(){
     const c=document.getElementById('sClear'); if(c) c.onclick=()=>{sState={status:'all',category:null,text:'',shown:PAGE,month:null};renderSimple();jump();};
     const m=document.getElementById('sMore'); if(m) m.onclick=()=>{sState.shown+=PAGE;renderSimple();};
     document.getElementById('sFull').onclick=()=>setMode(false);
+}
+const PALETTE=['#1d4ed8','#15803d','#c2410c','#7c3aed','#0e7490','#b45309','#be123c','#4d7c0f','#57534e'];
+const ICONS={'أرض':'🗺️','تصميم وهندسة':'📐','فحص ومسح ورخص':'📋','مقاول وأعمال إنشائية':'👷','تأمين':'🛡️','إشراف هندسي':'🧑‍💼','أعمال الموقع':'🚜','مواد بناء':'🧱','التكييف':'❄️','خدمات':'🔌','النواقذ والأبواب':'🚪','النوافذ والأبواب':'🚪','خزان':'💧'};
+function monthYear(sv){if(!sv||sv>=99999999)return '';const y=Math.floor(sv/10000),m=Math.floor(sv/100)%100;return `${MONTHS_AR[m-1]} ${y}`;}
+function donutSvg(parts,total){
+    const R=90,r=58,C=120; let a=-Math.PI/2, out='';
+    parts.forEach(p=>{
+        const frac=p.v/total; if(frac<=0) return;
+        const a2=a+frac*2*Math.PI-(frac<1?0.012:0), big=(a2-a)>Math.PI?1:0;
+        const P=(rad,ang)=>`${(C+rad*Math.cos(ang)).toFixed(2)} ${(C+rad*Math.sin(ang)).toFixed(2)}`;
+        out+=frac>=0.999?`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${p.c}" stroke-width="${R-r}"/>`
+            :`<path d="M ${P(R,a)} A ${R} ${R} 0 ${big} 1 ${P(R,a2)} L ${P(r,a2)} A ${r} ${r} 0 ${big} 0 ${P(r,a)} Z" fill="${p.c}"/>`;
+        a=a+frac*2*Math.PI;
+    });
+    return `<svg class="s-donut" viewBox="0 0 240 240" role="img" aria-label="توزيع المصروفات">${out}
+        <text class="ct" x="120" y="112" text-anchor="middle" font-size="15">الإجمالي</text>
+        <text class="ct" x="120" y="138" text-anchor="middle" font-size="20">${Math.round(total).toLocaleString('en-US')}</text>
+        <text class="ct" x="120" y="160" text-anchor="middle" font-size="14">ريال</text></svg>`;
 }
 function jump(){const h=[...document.querySelectorAll('#simpleView .s-h2')].pop();if(h)h.scrollIntoView({behavior:'smooth',block:'start'});}
 
